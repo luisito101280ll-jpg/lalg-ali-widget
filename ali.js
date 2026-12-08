@@ -99,14 +99,14 @@
       <div class="ali-footer" style="display:none"><div class="ali-cta">
         <a class="ali-btn" id="ali-mail" href="#">📧 Enviar por email y agendar llamada</a>
         <a class="ali-btn secondary" id="ali-wa" href="#" target="_blank" rel="noopener">💬 Seguir por WhatsApp</a>
-        <div class="ali-legal">Respuesta en menos de 24 h laborables. Sin compromiso.</div>
+        <div class="ali-legal" id="ali-note">Respuesta en menos de 24 horas laborables. Sin compromiso.</div>
       </div></div>
     </section>`;
   shadow.appendChild(wrap);
 
   const qs = (sel, ctx = shadow) => ctx.querySelector(sel);
   const bubble = qs(".ali-bubble"), panel = qs(".ali-panel"), body = qs(".ali-body");
-  const closeBtn = qs(".ali-close"), footer = qs(".ali-footer"), mailBtn = qs("#ali-mail"), waBtn = qs("#ali-wa");
+  const closeBtn = qs(".ali-close"), footer = qs(".ali-footer"), mailBtn = qs("#ali-mail"), waBtn = qs("#ali-wa"), note = qs("#ali-note");
 
   const blank = () => ({
     nombre: "", ciudad: "", negocio: "", objetivo: "", bloqueo: "", gestion: "", canal: "", email: "", telefono: "",
@@ -318,10 +318,22 @@
         `\nMe gustaría agendar una llamada.\n${state.nombre}`;
       mailBtn.href = `mailto:${CONFIG.EMAIL_DESTINO}?subject=${encodeURIComponent("Diagnóstico ALI - " + state.nombre)}&body=${encodeURIComponent(texto)}`;
       waBtn.href = `https://wa.me/${CONFIG.WHATSAPP_NUM}?text=${encodeURIComponent(texto)}`;
-      footer.style.display = "block";
-      msg(`¡Gracias, ${N()}! 🤝 Te responderemos en menos de 24 h laborables. Si quieres adelantarte, usa los botones de abajo.`);
+      const via = state.canal === "WhatsApp" ? "por WhatsApp" : "por email";
+      // Los botones solo son necesarios si el envío automático falla; si funciona, son un extra opcional
+      const showButtons = (ok) => {
+        mailBtn.textContent = ok ? "📧 Escribirnos también por email" : "📧 Enviar mis respuestas por email";
+        waBtn.textContent = ok ? "💬 Hablar ya por WhatsApp" : "💬 Enviar mis respuestas por WhatsApp";
+        mailBtn.classList.toggle("secondary", ok);
+        note.textContent = ok ? "Opcional: no hace falta pulsar nada, ya tenemos tus respuestas." : "Respuesta en menos de 24 horas laborables. Sin compromiso.";
+        footer.style.display = "block";
+      };
+      const failed = () => {
+        msg("⚠️ No hemos podido enviar tus respuestas automáticamente. <strong>Pulsa uno de los botones de abajo</strong> para enviárnoslas: el mensaje ya va escrito.");
+        showButtons(false); track("ALI Send Fail");
+      };
 
-      if (!CONFIG.WEBHOOK) return;
+      if (!CONFIG.WEBHOOK) { failed(); return; }
+      msg("Enviando tus respuestas…");
       const p = new URLSearchParams(location.search);
       const payload = {
         nombre: state.nombre, email: state.email || "", telefono: state.telefono || "", ciudad: state.ciudad,
@@ -337,8 +349,12 @@
       const form = new URLSearchParams();
       Object.entries(payload).forEach(([k, v]) => form.append(k, String(v)));
       fetch(CONFIG.WEBHOOK, { method: "POST", body: form, keepalive: true })
-        .then((r) => msg(r.ok ? "✅ Tus respuestas nos han llegado." : "⚠️ No se han podido enviar automáticamente: usa los botones de abajo."))
-        .catch(() => msg("⚠️ No se han podido enviar automáticamente: usa los botones de abajo."));
+        .then((r) => {
+          if (!r.ok) return failed();
+          msg(`✅ <strong>¡Listo, ${N()}! Hemos recibido tu diagnóstico.</strong> No tienes que hacer nada más: una persona del equipo lo revisa y te contacta ${via} en menos de 24 horas laborables.`);
+          showButtons(true); track("ALI Send OK");
+        })
+        .catch(failed);
     }
   };
 
