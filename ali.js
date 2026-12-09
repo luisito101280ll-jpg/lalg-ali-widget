@@ -1,5 +1,5 @@
 /*!
- * ALI · Asistente de diagnóstico de LALG Producciones — v3.0.2
+ * ALI · Asistente de diagnóstico de LALG Producciones — v3.1.0
  * - Capa informativa + consentimiento RGPD (art. 6.1.a y 13) antes de pedir datos
  * - Escapado de todo lo que escribe el usuario (sin inyección HTML)
  * - Analítica sin cookies (Plausible) en lugar de gtag
@@ -198,7 +198,7 @@
             <b>Responsable:</b> ${esc(CONFIG.RESPONSABLE)}.<br>
             <b>Finalidad:</b> preparar tu diagnóstico y contactarte sobre él.<br>
             <b>Legitimación:</b> tu consentimiento.<br>
-            <b>Destinatarios:</b> no se ceden datos; usamos proveedores de automatización (p. ej. Zapier, EE. UU., con garantías del Marco de Privacidad UE-EE. UU.).<br>
+            <b>Destinatarios:</b> no se ceden datos; solo los tratan, por encargo nuestro, los proveedores de alojamiento web y de gestión de contactos (detalle en la política de privacidad).<br>
             <b>Derechos:</b> acceso, rectificación, supresión y otros, escribiendo a ${esc(CONFIG.EMAIL_DESTINO)}.<br>
             <a href="${esc(CONFIG.PRIVACY_URL)}" target="_blank" rel="noopener">Política de privacidad completa</a></div>`);
           const lab = document.createElement("label"); lab.className = "ali-check";
@@ -254,7 +254,7 @@
         }); break;
 
         case 7: typing(600, () => {
-          if (state.canal === "WhatsApp") { msg(`Déjame tu número de WhatsApp.`); inputLine("+34 6XX XX XX XX", (v) => { state.telefono = v; this.go(8); }, "tel", "Teléfono"); }
+          if (state.canal === "WhatsApp") { msg(`Déjame tu número de WhatsApp.`); inputLine("+34 6XX XX XX XX", (v) => { state.telefono = v; typing(500, () => { msg(`¿Y tu correo electrónico? Lo usamos para guardar tu diagnóstico; te escribiremos por WhatsApp.`); inputLine("tu@email.com", (e) => { state.email = e; this.go(8); }, "email", "Email"); }); }, "tel", "Teléfono"); }
           else { msg(`¿Cuál es tu correo electrónico?`); inputLine("tu@email.com", (v) => { state.email = v; this.go(8); }, "email", "Email"); }
         }); break;
 
