@@ -1,5 +1,5 @@
 /*!
- * ALI · Asistente de diagnóstico de LALG Producciones — v3.0.0
+ * ALI · Asistente de diagnóstico de LALG Producciones — v3.0.2
  * - Capa informativa + consentimiento RGPD (art. 6.1.a y 13) antes de pedir datos
  * - Escapado de todo lo que escribe el usuario (sin inyección HTML)
  * - Analítica sin cookies (Plausible) en lugar de gtag
@@ -193,7 +193,7 @@
 
       switch (this.step) {
         case 0: {
-          msg(`Hola 👋 soy <strong>ALI</strong>, el asistente de diagnóstico de LALG Producciones.<br>Te haré unas preguntas rápidas para detectar cómo mejorar la comunicación de tu negocio.`);
+          msg(`Hola 👋 Soy <strong>ALI</strong>, el asistente virtual de LALG Producciones.<br>No soy una persona: soy un programa automático que te hará unas preguntas rápidas (unos 3 minutos) sobre tu negocio. Después, <strong>una persona del equipo</strong> lee tus respuestas y te contacta.`);
           msg(`<div class="ali-info"><strong>Información básica sobre protección de datos</strong><br>
             <b>Responsable:</b> ${esc(CONFIG.RESPONSABLE)}.<br>
             <b>Finalidad:</b> preparar tu diagnóstico y contactarte sobre él.<br>
