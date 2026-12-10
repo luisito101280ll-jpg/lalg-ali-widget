@@ -1,5 +1,5 @@
 /*!
- * ALI · Asistente de diagnóstico de LALG Producciones — v3.1.0
+ * ALI · Asistente de diagnóstico de LALG Producciones — v3.2.0
  * - Capa informativa + consentimiento RGPD (art. 6.1.a y 13) antes de pedir datos
  * - Escapado de todo lo que escribe el usuario (sin inyección HTML)
  * - Analítica sin cookies (Plausible) en lugar de gtag
@@ -316,15 +316,22 @@
         `Negocio: ${state.negocio}\nObjetivo: ${state.objetivo}\nBloqueo: ${state.bloqueo}\nGestión actual: ${state.gestion}\nCanal preferido: ${state.canal}\n${contacto}\n` +
         (state.modo === "ALI-Completo" ? `\nPresupuesto: ${state.presupuesto}\nCanales: ${state.canales}\nNo funciona: ${state.falla}\nPrioridad: ${state.prioridad}\nWeb/GBP: ${state.web}\n` : "") +
         `\nMe gustaría agendar una llamada.\n${state.nombre}`;
+      // Mensaje corto y natural para abrir la conversación (las respuestas completas ya nos llegan solas)
+      const saludo = `Hola, soy ${state.nombre} (${state.negocio} en ${state.ciudad}). Acabo de hacer el diagnóstico con ALI.`;
       mailBtn.href = `mailto:${CONFIG.EMAIL_DESTINO}?subject=${encodeURIComponent("Diagnóstico ALI - " + state.nombre)}&body=${encodeURIComponent(texto)}`;
-      waBtn.href = `https://wa.me/${CONFIG.WHATSAPP_NUM}?text=${encodeURIComponent(texto)}`;
-      const via = state.canal === "WhatsApp" ? "por WhatsApp" : "por email";
-      // Los botones solo son necesarios si el envío automático falla; si funciona, son un extra opcional
+      const quiereWA = state.canal === "WhatsApp";
+      // Envío OK: WhatsApp es el último paso (así el cliente abre la conversación y guarda nuestro número).
+      // Envío fallido: botones con TODAS las respuestas ya escritas, para que nos las mande él.
       const showButtons = (ok) => {
-        mailBtn.textContent = ok ? "📧 Escribirnos también por email" : "📧 Enviar mis respuestas por email";
-        waBtn.textContent = ok ? "💬 Hablar ya por WhatsApp" : "💬 Enviar mis respuestas por WhatsApp";
-        mailBtn.classList.toggle("secondary", ok);
-        note.textContent = ok ? "Opcional: no hace falta pulsar nada, ya tenemos tus respuestas." : "Respuesta en menos de 24 horas laborables. Sin compromiso.";
+        waBtn.href = `https://wa.me/${CONFIG.WHATSAPP_NUM}?text=${encodeURIComponent(ok ? saludo : texto)}`;
+        waBtn.textContent = ok ? "💬 Abrir WhatsApp con LALG" : "💬 Enviar mis respuestas por WhatsApp";
+        waBtn.classList.toggle("secondary", false);
+        mailBtn.textContent = "📧 Enviar mis respuestas por email";
+        mailBtn.classList.add("secondary");
+        mailBtn.style.display = ok ? "none" : "";
+        note.textContent = ok
+          ? (quiereWA ? "Se abre WhatsApp con el mensaje ya escrito: solo tienes que enviarlo." : "Si no, te escribimos por email en menos de 24 horas laborables.")
+          : "Respuesta en menos de 24 horas laborables. Sin compromiso.";
         footer.style.display = "block";
       };
       const failed = () => {
@@ -351,7 +358,9 @@
       fetch(CONFIG.WEBHOOK, { method: "POST", body: form, keepalive: true })
         .then((r) => {
           if (!r.ok) return failed();
-          msg(`✅ <strong>¡Listo, ${N()}! Hemos recibido tu diagnóstico.</strong> No tienes que hacer nada más: una persona del equipo lo revisa y te contacta ${via} en menos de 24 horas laborables.`);
+          msg(quiereWA
+            ? `✅ <strong>¡Recibido, ${N()}!</strong> Una persona del equipo revisa tu diagnóstico.<br><br><strong>Último paso:</strong> pulsa <em>Abrir WhatsApp con LALG</em> y envíanos el mensaje. Así guardas nuestro número y te respondemos por ahí en menos de 24 horas laborables.`
+            : `✅ <strong>¡Recibido, ${N()}!</strong> Una persona del equipo revisa tu diagnóstico y te escribe por email en menos de 24 horas laborables.<br><br>¿Lo quieres antes? <strong>Escríbenos por WhatsApp</strong> y te atendemos por ahí.`);
           showButtons(true); track("ALI Send OK");
         })
         .catch(failed);
