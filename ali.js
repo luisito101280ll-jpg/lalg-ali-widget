@@ -1,5 +1,5 @@
 /*!
- * ALI · Asistente de diagnóstico de LALG Producciones — v3.2.0
+ * ALI · Asistente de diagnóstico de LALG Producciones — v3.3.0
  * - Capa informativa + consentimiento RGPD (art. 6.1.a y 13) antes de pedir datos
  * - Escapado de todo lo que escribe el usuario (sin inyección HTML)
  * - Analítica sin cookies (Plausible) en lugar de gtag
@@ -85,7 +85,17 @@
   .ali-typing span:nth-child(2){animation-delay:.2s}.ali-typing span:nth-child(3){animation-delay:.4s}
   @keyframes dot{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-6px);opacity:1}}
   .ali-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
-  @media (max-width:480px){.ali-panel{right:10px;left:10px;width:auto;bottom:78px;max-height:78vh}.ali-bubble{right:12px;bottom:12px}}
+  /* Móvil: pantalla completa, ajustada al área visible (el teclado nunca tapa la pregunta) */
+  @media (max-width:640px){
+    .ali-panel{top:var(--ali-top,0px);left:0;right:0;bottom:auto;width:100%;height:var(--ali-h,100dvh);max-height:none;border-radius:0;box-shadow:none}
+    .ali-panel.open~.ali-bubble,.ali-bubble[aria-expanded="true"]{display:none}
+    .ali-head{padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top))}
+    .ali-close{font-size:24px;padding:6px 10px}
+    .ali-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+    .ali-footer{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+    .ali-input{font-size:16px}
+    .ali-bubble{right:12px;bottom:12px}
+  }
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
   shadow.appendChild(style);
 
@@ -107,6 +117,35 @@
   const qs = (sel, ctx = shadow) => ctx.querySelector(sel);
   const bubble = qs(".ali-bubble"), panel = qs(".ali-panel"), body = qs(".ali-body");
   const closeBtn = qs(".ali-close"), footer = qs(".ali-footer"), mailBtn = qs("#ali-mail"), waBtn = qs("#ali-wa"), note = qs("#ali-note");
+
+  /* ---------- móvil: el panel ocupa justo el área visible y la web de fondo no se mueve ---------- */
+  root.setAttribute("data-lenis-prevent", "");          // el scroll suave de la web no secuestra el del chat
+  const isMobile = () => window.matchMedia("(max-width:640px)").matches;
+  const vv = window.visualViewport;
+  const fitViewport = () => {
+    if (!panel.classList.contains("open") || !isMobile()) return;
+    const h = vv ? vv.height : window.innerHeight, top = vv ? vv.offsetTop : 0;
+    panel.style.setProperty("--ali-h", h + "px");
+    panel.style.setProperty("--ali-top", top + "px");
+    const act = shadow.activeElement;                   // mantiene a la vista la casilla en la que se escribe
+    if (act && act.classList && act.classList.contains("ali-input")) {
+      requestAnimationFrame(() => act.scrollIntoView({ block: "nearest" }));
+    }
+  };
+  if (vv) { vv.addEventListener("resize", fitViewport); vv.addEventListener("scroll", fitViewport); }
+  window.addEventListener("resize", fitViewport);
+  let savedOverflow = null;
+  const lockPage = (on) => {
+    const el = document.documentElement;
+    if (on && isMobile()) {
+      if (savedOverflow === null) savedOverflow = [el.style.overflow, document.body.style.overflow];
+      el.style.overflow = "hidden"; document.body.style.overflow = "hidden";
+      const l = window.__lenis || window.lenis; if (l && l.stop) l.stop();
+    } else if (!on && savedOverflow !== null) {
+      [el.style.overflow, document.body.style.overflow] = savedOverflow; savedOverflow = null;
+      const l = window.__lenis || window.lenis; if (l && l.start) l.start();
+    }
+  };
 
   const blank = () => ({
     nombre: "", ciudad: "", negocio: "", objetivo: "", bloqueo: "", gestion: "", canal: "", email: "", telefono: "",
@@ -156,7 +195,7 @@
     };
     ok.addEventListener("click", submit);
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
-    w.append(inp, err, ok); body.appendChild(w); inp.focus(); body.scrollTop = body.scrollHeight;
+    w.append(inp, err, ok); body.appendChild(w); inp.focus({ preventScroll: true }); body.scrollTop = body.scrollHeight;
   };
   const clear = () => { body.innerHTML = ""; };
   const hint = (items) => `<span class="ali-hint">💡 <strong>Ejemplos:</strong><br>${items.map((i) => "• " + i).join("<br>")}</span>`;
@@ -177,6 +216,9 @@
 
   let honeypot = null;
   const N = () => esc(state.nombre);
+  // Texto que ve el cliente para el valor interno de "gestion" (el valor guardado no cambia)
+  const GESTION = { Propia: "tú", Equipo: "tu equipo", Agencia: "una agencia", Nadie: "nadie ahora" };
+  const GESTION_YO = { Propia: "yo", Equipo: "mi equipo", Agencia: "una agencia", Nadie: "nadie ahora" };   // para el mensaje que envía el cliente
 
   const flow = {
     step: 0,
@@ -295,7 +337,7 @@
           const completo = state.modo === "ALI-Completo";
           msg(`<div class="ali-summary"><strong>Esto es lo que he entendido, ${N()}:</strong><br><br>
             Negocio de <strong>${esc(state.negocio)}</strong> en <strong>${esc(state.ciudad)}</strong>. Objetivo: <strong>${esc(state.objetivo)}</strong>.<br>
-            Lo que más te frena: <strong>${esc(state.bloqueo)}</strong>. Gestión actual: <strong>${esc(state.gestion)}</strong>.<br>
+            Lo que más te frena: <strong>${esc(state.bloqueo)}</strong>. Quién lleva la comunicación: <strong>${esc(GESTION[state.gestion] || state.gestion)}</strong>.<br>
             ${completo ? `Presupuesto: <strong>${esc(state.presupuesto)}</strong> · Canales: <strong>${esc(state.canales)}</strong><br>No funciona: <strong>${esc(state.falla)}</strong> · Prioridad: <strong>${esc(state.prioridad)}</strong> · Web/GBP: <strong>${esc(state.web)}</strong><br>` : ""}
             <br>¿Lo he entendido bien?</div>`);
           actions([
@@ -313,7 +355,7 @@
       state.finished = true; forget(); track("ALI Complete", { modo: state.modo });
       const contacto = state.canal === "WhatsApp" ? `Teléfono: ${state.telefono}` : `Email: ${state.email}`;
       const texto = `Hola equipo LALG,\n\nSoy ${state.nombre} (${state.ciudad}) y acabo de completar el diagnóstico con ALI.\n\n` +
-        `Negocio: ${state.negocio}\nObjetivo: ${state.objetivo}\nBloqueo: ${state.bloqueo}\nGestión actual: ${state.gestion}\nCanal preferido: ${state.canal}\n${contacto}\n` +
+        `Negocio: ${state.negocio}\nObjetivo: ${state.objetivo}\nBloqueo: ${state.bloqueo}\nQuién lleva la comunicación: ${GESTION_YO[state.gestion] || state.gestion}\nCanal preferido: ${state.canal}\n${contacto}\n` +
         (state.modo === "ALI-Completo" ? `\nPresupuesto: ${state.presupuesto}\nCanales: ${state.canales}\nNo funciona: ${state.falla}\nPrioridad: ${state.prioridad}\nWeb/GBP: ${state.web}\n` : "") +
         `\nMe gustaría agendar una llamada.\n${state.nombre}`;
       // Mensaje corto y natural para abrir la conversación (las respuestas completas ya nos llegan solas)
@@ -371,6 +413,7 @@
   const open = () => {
     try { sessionStorage.setItem(CONFIG.SESSION_FLAG, "1"); } catch (e) {}
     panel.classList.add("open"); bubble.setAttribute("aria-expanded", "true"); footer.style.display = "none";
+    lockPage(true); fitViewport();
     clear();
     if (!state.started && restoreProgress() && state.nombre && flow.step > 1) {
       msg(`Hola de nuevo, <strong>${N()}</strong>. Dejaste el diagnóstico a medias. ¿Continuamos?`);
@@ -383,6 +426,7 @@
   };
   const close = () => {
     panel.classList.remove("open"); bubble.setAttribute("aria-expanded", "false");
+    lockPage(false);
     try { sessionStorage.setItem(CONFIG.SESSION_CLOSED, "1"); } catch (e) {}
     if (state.started && !state.finished) { saveProgress(); track("ALI Abandon", { step: String(flow.step) }); }
     bubble.focus();
